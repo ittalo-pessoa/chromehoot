@@ -18,11 +18,17 @@ module Teacher
     end
     def command
       GameSessions::Transition.call(@game, params[:command], round_id: params[:round_id])
-      redirect_to teacher_game_session_path(@game), status: :see_other
+      respond_to do |format|
+        format.html { redirect_to teacher_game_session_path(@game), status: :see_other }
+        format.json { head :no_content }
+      end
     end
     def remove_participant
       @game.with_lock { @game.participants.find(params[:participant_id]).update!(removed_at: Time.current) }
-      redirect_to teacher_game_session_path(@game), notice: "Participante removido.", status: :see_other
+      respond_to do |format|
+        format.html { redirect_to teacher_game_session_path(@game), notice: "Participante removido.", status: :see_other }
+        format.json { head :no_content }
+      end
     end
     def report
       @ranking = Rankings::Build.call(@game)

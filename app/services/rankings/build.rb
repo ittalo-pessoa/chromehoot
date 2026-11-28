@@ -4,7 +4,8 @@ module Rankings
       answers = Answer.joins(:round).where(rounds: { game_session_id: game.id }).includes(:round).to_a
       answers.select! { |a| a.round.status == "revealed" } if public_only
       grouped = answers.group_by(&:participant_id)
-      rows = game.participants.map do |participant|
+      participants = public_only ? game.participants.where(removed_at: nil) : game.participants
+      rows = participants.map do |participant|
         items = grouped.fetch(participant.id, [])
         correct = items.select(&:correct?)
         { participant: participant, nickname: participant.nickname, points: items.sum(&:points), correct: correct.size,

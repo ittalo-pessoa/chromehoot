@@ -8,7 +8,8 @@
   <%= stylesheet_link_tag 'application', 'gamefeel', 'data-turbo-track': 'reload' %>
   <%= javascript_importmap_tags %>
 </head>
-<% teacher_area = current_user && controller_path.start_with?('teacher/') %>
+<% projection = controller_path == 'teacher/game_sessions' && action_name == 'projector' %>
+<% teacher_area = current_user && controller_path.start_with?('teacher/') && !projection %>
 <body class="<%= teacher_area ? 'teacher-layout' : 'public-layout' %>">
 <a href="#main-content" class="skip-link">Pular para o conteúdo</a>
 <% if teacher_area %>

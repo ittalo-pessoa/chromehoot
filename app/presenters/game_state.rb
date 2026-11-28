@@ -4,9 +4,18 @@ class GameState
       round = game.current_round
       round&.lock!
       GameSessions::Transition.expire!(round)
-      data = { status: game.status, server_time: Time.current.iso8601(3), participants: game.participants.where(removed_at: nil).order(:created_at).pluck(:nickname) }
-      if participant&.removed_at?
+      if participant&.reload&.removed_at?
         return { status: "removed", server_time: Time.current.iso8601(3) }
+      end
+      active = game.participants.where(removed_at: nil).order(:created_at).to_a
+      data = {
+        status: game.status,
+        server_time: Time.current.iso8601(3),
+        participants: active.map(&:nickname),
+        participant_avatars: active.to_h { |player| [player.nickname, player.avatar_emoji] }
+      }
+      if teacher
+        data[:roster] = active.map { |player| { id: player.id, nickname: player.nickname, avatar: player.avatar_emoji } }
       end
       if round
         data[:round] = { id: round.id, status: round.status, number: game.session_questions.where("position <= ?", round.session_question.position).count, total: game.session_questions.count, closes_at: round.closes_at&.iso8601(3) }
@@ -26,7 +35,7 @@ class GameState
       end
       if game.rounds.exists?(status: "revealed") || game.terminal?
         ranking = Rankings::Build.call(game, public_only: true)
-        data[:ranking] = ranking.map { |r| r.slice(:rank, :nickname, :points, :correct) }
+        data[:ranking] = ranking.map { |r| r.slice(:rank, :nickname, :points, :correct).merge(avatar: r[:participant].avatar_emoji) }
         if participant && game.status == "finished"
           own = ranking.find { |r| r[:participant].id == participant.id }
           revealed = game.rounds.where(status: "revealed").joins(:session_question).order("session_questions.position")

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_01_230000) do
+ActiveRecord::Schema[7.2].define(version: 2026_11_27_213000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -118,6 +118,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_01_230000) do
     t.datetime "removed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "avatar", default: "fox", null: false
     t.index ["credential_digest"], name: "index_participants_on_credential_digest", unique: true
     t.index ["game_session_id", "normalized_nickname"], name: "unique_nickname", unique: true
     t.index ["game_session_id"], name: "index_participants_on_game_session_id"

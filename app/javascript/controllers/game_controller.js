@@ -1,7 +1,7 @@
 import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
-  static targets = ["status", "content"]
+  static targets = ["status", "content", "roster", "participantTemplate", "controlMessage"]
   static values = { url: String, answerUrl: String, role: String }
 
   connect() {
@@ -31,7 +31,10 @@ export default class extends Controller {
       if (this.stopped) return
       this.render(state)
       delay = state.round?.status === "open" || this.roleValue === "teacher" ? 2000 : 4000
-      if (["finished", "cancelled", "removed"].includes(state.status)) return
+      if (state.status === "removed") {
+        clearInterval(this.ticker)
+        return
+      }
     } catch (error) {
       clearTimeout(this.fetchTimeout)
       if (this.stopped) return
@@ -51,6 +54,7 @@ export default class extends Controller {
     this.dispatch("state", { detail: state })
     const labels = { waiting: this.roleValue === "teacher" ? "Sala aberta · convide a turma e inicie quando todos estiverem prontos" : "Sala de espera · aguarde o professor", running: "Partida em andamento", finished: "Partida finalizada", cancelled: "Partida cancelada", removed: "Sua participação foi encerrada pelo professor" }
     this.statusTarget.textContent = labels[state.status]
+    if (this.hasRosterTarget) this.renderRoster(state.roster)
     const round = state.round
     const phase = `${state.status}:${round?.id}:${round?.status}:${Boolean(state.answered)}`
     const phaseChanged = this.phase !== phase
@@ -76,7 +80,11 @@ export default class extends Controller {
         waiting.append(this.node("p", `${state.participants.length} participantes na sala · o desafio já vai começar.`))
         content.append(waiting)
         const chips = this.node("div", undefined, "participant-chips")
-        state.participants.forEach(name => chips.append(this.node("span", name, "participant-chip")))
+        state.participants.forEach(name => {
+          const chip = this.node("span", undefined, "participant-chip")
+          this.renderPlayerName(chip, name, state.participant_avatars?.[name])
+          chips.append(chip)
+        })
         if (!state.participants.length) chips.append(this.node("p", "Compartilhe o código para convidar os alunos."))
         content.append(chips)
       } else if (round?.status === "pending") {
@@ -144,7 +152,9 @@ export default class extends Controller {
         state.ranking.forEach(row => {
           const item = this.node("div", undefined, `ranking-row${row.rank <= 3 ? " podium" : ""}`)
           item.append(this.node("span", `${row.rank}º`, "rank-number"))
-          item.append(this.node("span", row.nickname, "rank-name"))
+          const name = this.node("span", undefined, "rank-name")
+          this.renderPlayerName(name, row.nickname, row.avatar)
+          item.append(name)
           item.append(this.node("span", `${row.correct} acertos`, "rank-detail"))
           item.append(this.node("span", `${row.points} pts`, "rank-score"))
           list.append(item)
@@ -167,6 +177,65 @@ export default class extends Controller {
     }
     tick()
     this.ticker = setInterval(tick, 250)
+  }
+
+  renderPlayerName(container, nickname, avatar) {
+    if (avatar) {
+      const icon = this.node("span", avatar, "player-avatar")
+      icon.setAttribute("aria-hidden", "true")
+      container.append(icon)
+    }
+    container.append(this.node("span", nickname))
+  }
+
+  renderRoster(roster) {
+    const signature = JSON.stringify(roster)
+    if (signature === this.rosterSignature) return
+    this.rosterSignature = signature
+    this.rosterTarget.replaceChildren()
+    if (!roster.length) this.rosterTarget.append(this.node("p", "Nenhum participante na sala."))
+    roster.forEach(player => {
+      const row = this.participantTemplateTarget.content.cloneNode(true)
+      this.renderPlayerName(row.querySelector("[data-participant-name]"), player.nickname, player.avatar)
+      row.querySelector('[name="participant_id"]').value = player.id
+      row.querySelector("button").setAttribute("aria-label", `Remover ${player.nickname}`)
+      this.rosterTarget.append(row)
+    })
+  }
+
+  async submitControl(event) {
+    const form = event.target
+    const removing = form.hasAttribute("data-game-remove")
+    if (!removing && !form.hasAttribute("data-game-command")) return
+    event.preventDefault()
+    if (this.controlPending) return
+    const confirmation = removing ? "Remover este participante?" : event.submitter?.dataset.gameConfirm
+    if (confirmation && !window.confirm(confirmation)) return
+
+    this.controlPending = true
+    this.controlMessageTarget.hidden = true
+    try {
+      const response = await fetch(form.action, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: new FormData(form)
+      })
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}))
+        throw new Error(result.error || "Não foi possível concluir a ação.")
+      }
+      if (response.redirected) throw new Error("Entre novamente como professor para continuar.")
+      if (removing) this.showControlMessage("Participante removido.")
+    } catch (error) {
+      this.showControlMessage(error.message)
+    } finally {
+      this.controlPending = false
+    }
+  }
+
+  showControlMessage(message) {
+    this.controlMessageTarget.textContent = message
+    this.controlMessageTarget.hidden = false
   }
 
   renderSummary(content, summary) {

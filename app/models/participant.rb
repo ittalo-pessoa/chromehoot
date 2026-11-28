@@ -1,4 +1,20 @@
 class Participant < ApplicationRecord
+  DEFAULT_AVATAR = "fox"
+  AVATARS = {
+    "fox" => ["🦊", "Raposa"],
+    "cat" => ["🐱", "Gato"],
+    "panda" => ["🐼", "Panda"],
+    "frog" => ["🐸", "Sapo"],
+    "robot" => ["🤖", "Robô"],
+    "astronaut" => ["🧑‍🚀", "Astronauta"]
+  }.freeze
+
+  validates :avatar, inclusion: { in: AVATARS.keys }
+
+  def avatar_emoji
+    AVATARS.fetch(avatar).first
+  end
+
   belongs_to :game_session
   has_many :answers, dependent: :restrict_with_error
   before_validation do

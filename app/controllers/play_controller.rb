@@ -10,7 +10,7 @@ class PlayController < ApplicationController
       return redirect_to play_path, notice: "Sua participação foi recuperada."
     end
     AccessAttempt.check!("join:#{browser_key}", limit: 30)
-    participant, token = ParticipantsJoin.call(code: params[:code], nickname: params[:nickname])
+    participant, token = ParticipantsJoin.call(code: params[:code], nickname: params[:nickname], avatar: params.fetch(:avatar, Participant::DEFAULT_AVATAR))
     cookies.signed[:participant_token] = { value: token, httponly: true, same_site: :lax, secure: request.ssl?, expires: 2.days.from_now }
     redirect_to play_path, notice: "Você entrou como #{participant.nickname}."
   end
