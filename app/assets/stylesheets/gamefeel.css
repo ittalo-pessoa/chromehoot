@@ -169,8 +169,6 @@ html[data-theme=dark] .eyebrow, html[data-theme=dark] .question-progress { color
 
 .brand-mark {
   object-fit: contain;
-  background: #fff;
-  border-radius: 10px;
 }
 
 .avatar-picker {
