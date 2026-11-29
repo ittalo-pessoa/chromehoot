@@ -6,10 +6,10 @@ module Teacher
     end
     def new
       @question = @quiz.questions.new(time_limit_seconds: 30)
-      5.times { |i| @question.choices.build(position: i + 1) }
+      fill_choices
     end
     def edit
-      (5 - @question.choices.size).times { |i| @question.choices.build(position: @question.choices.size + 1) }
+      fill_choices
     end
     def create
       @quiz.with_lock do
@@ -44,9 +44,14 @@ module Teacher
     end
 
     private
+    def fill_choices
+      (5 - @question.choices.size).times { @question.choices.build(position: @question.choices.size + 1) }
+    end
     def question_params
       permitted = params.require(:question).permit(:statement, :time_limit_seconds, :image, choices_attributes: [ :id, :text, :correct, :_destroy ])
-      permitted.fetch(:choices_attributes, {}).each_pair.with_index do |(_, item), index|
+      correct = params[:question][:correct_choice]
+      permitted.fetch(:choices_attributes, {}).each_pair.with_index do |(key, item), index|
+        item[:correct] = key.to_s == correct.to_s if correct.present?
         item[:position] = index + 1
         item[:_destroy] = "1" if item[:id].present? && item[:text].blank?
       end
@@ -54,8 +59,10 @@ module Teacher
     end
     def save_question(template)
       if @question.save
-        redirect_to teacher_quiz_path(@quiz), notice: "Questão salva."
+        path = params[:add_another] ? new_teacher_quiz_question_path(@quiz) : teacher_quiz_path(@quiz)
+        redirect_to path, notice: "Questão salva."
       else
+        fill_choices
         render template, status: :unprocessable_entity
       end
     end

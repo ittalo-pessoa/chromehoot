@@ -150,7 +150,7 @@ html[data-theme=dark] .eyebrow, html[data-theme=dark] .question-progress { color
   .welcome-banner { padding: 26px; min-height: 175px; }
   .join-intro h1 { font-size: 34px; letter-spacing: -1.2px; }
   .join-steps { justify-content: center; margin: 18px 0; gap: 6px; }
-  .join-steps span { font-size: 10px; }
+  .join-steps span { font-size: 12px; }
   .mission-strip { padding: 16px; flex-wrap: wrap; }
   .mission-strip .button { margin-left: 59px; }
   .side-nav a:hover { transform: none; }
@@ -242,3 +242,68 @@ html[data-theme=dark] .eyebrow, html[data-theme=dark] .question-progress { color
   letter-spacing: 0.13em;
   line-height: 1.12;
 }
+
+
+/* Question editor, teacher controls and own answer. */
+[hidden] { display: none!important; }
+input[type=radio] { width: 22px; height: 22px; min-height: 0!important; padding: 0!important; margin: 0; accent-color: var(--arena-accent); flex-shrink: 0; }
+.choice-editor { margin: 22px 0; }
+.choice-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.choice-row input[type=text] { flex: 1; }
+.choice-letter { display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; font-weight: 900; background: var(--arena-soft); color: var(--arena-accent); }
+.choice-correct { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; cursor: pointer; }
+.choice-correct input[type=radio] { width: 22px!important; }
+.choice-row:has(input[type=radio]:checked) input[type=text] { border-color: #22a879; box-shadow: 0 0 0 1px #22a879; }
+.form-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 20px; }
+.image-preview { display: block; max-width: 220px; max-height: 140px; border-radius: 12px; }
+.form-actions { margin-top: 26px; gap: 14px; }
+.choice-list { list-style: upper-alpha; padding-left: 26px; }
+.choice-list .is-correct, .choice-list strong { color: var(--green); }
+.more-actions summary { cursor: pointer; padding: 11px 14px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.more-actions .actions { margin: 10px 0 0; }
+.game-sidebar .primary-actions input[type=submit] { min-height: 60px; font-size: 17px; justify-content: center; }
+.game-sidebar .more-actions { margin-top: 14px; }
+.recent-games { margin-top: 30px; }
+.selected-option { outline: 3px solid var(--arena-accent); outline-offset: 2px; }
+button.option.selected-option:disabled { opacity: 1; }
+.option.selected-option.correct-option { outline-color: #22a879; }
+.choice-own { display: inline-block; margin-top: 6px; padding: 2px 9px; border-radius: 9px; font-size: 12px; font-weight: 800; background: var(--arena-paper); color: var(--ink); }
+.choice-text > span:first-child { display: block; }
+.ranking-row.own-row { border: 2px solid var(--arena-accent); }
+.answer-count { font-size: 16px; font-weight: 800; color: var(--ink); }
+
+/* Projection: sized to be read from the back of the room. */
+.projection-layout main, .projection-layout .topbar, .projection-layout footer { max-width: none; }
+.projection-layout .heading { margin: 0; }
+.projection-layout .heading p { display: none; }
+.projection-layout .projection-url { width: 100%; font-size: clamp(1rem, 1.8vw, 1.8rem); }
+.projection-layout [data-game-target=content] { padding: clamp(20px, 3vw, 48px); }
+.projection-layout [data-game-target=content] h2 { font-size: clamp(26px, 3.2vw, 56px); }
+.projection-layout .option { font-size: clamp(20px, 2.1vw, 38px); }
+.projection-layout .choice-symbol { width: 1.8em; height: 1.8em; font-size: 1em; }
+.projection-layout .choice-result, .projection-layout .question-progress { font-size: clamp(15px, 1.3vw, 24px); }
+.projection-layout .timer { font-size: clamp(26px, 3vw, 52px); }
+.projection-layout .answer-count { font-size: clamp(20px, 2vw, 36px); }
+.projection-layout .participant-chip, .projection-layout .ranking-row { font-size: clamp(16px, 1.5vw, 28px); }
+.projection-layout .rank-detail, .projection-layout .rank-number { font-size: .8em; }
+.projection-layout .question-image { max-height: 45vh; }
+/* With a question on screen, the code gives its space to the content. */
+.projection-layout:has(.question-progress) .projection-pin strong { font-size: clamp(1.6rem, 3vw, 3rem); }
+.projection-layout:has(.question-progress) .projection-url { width: auto; }
+@media (max-width: 480px) { .choice-correct span { display: none; } }
+.projection-layout [data-controller=game] { display: flex; flex-direction: column; }
+.projection-layout .music-controls { order: 2; margin: 4px 0; }
+/* The card repeats this while playing; it must stay available to screen readers. */
+.projection-layout main:has(.question-progress) [data-game-target=status]:not(.connection-error) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.projection-layout main { padding-top: 14px; }
+.projection-layout main .heading h1 { font-size: 24px; }
+html[data-theme=dark] input:not([type=checkbox]):not([type=submit]), html[data-theme=dark] textarea, html[data-theme=dark] select { background: #1b162b; border-color: #5d4f78; }
+html[data-theme=dark] legend { color: var(--ink); }
+html[data-theme=dark] .side-nav a.active { background: #6340b5; }
+html[data-theme=dark] .music-controls, html[data-theme=dark] .notice:not(.alert), html[data-theme=dark] .player-chip, html[data-theme=dark] .room-pin { background: var(--arena-paper); border-color: var(--arena-edge); color: var(--ink); }
+html[data-theme=dark] .room-code { color: var(--arena-accent); }
+html[data-theme=dark] button.option:nth-child(5):hover { background: #4d3d70; }
+.game-sidebar .primary-actions input[type=submit] { text-align: center; }
+.projection-pin { margin-bottom: 14px; }
+.avatar-picker legend { padding: 0; margin-top: 16px; }
+html[data-theme=dark] .distribution-bar { background: #ffffff26; }

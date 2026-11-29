@@ -26,7 +26,11 @@ class GameState
         end
         answer = participant && round.answers.find_by(participant: participant)
         data[:answered] = answer.present? if participant
-        data[:answer_count] = round.answers.count if teacher
+        data[:selected_choice_id] = answer.session_choice_id if answer
+        if teacher
+          data[:answer_count] = round.answers.count
+          data[:active_answer_count] = round.answers.where(participant_id: active.map(&:id)).count
+        end
         if round.status == "revealed"
           data[:correct_choice_id] = round.session_question.session_choices.find_by!(correct: true).id
           data[:result] = { correct: answer.correct, points: answer.points } if answer
@@ -36,6 +40,7 @@ class GameState
       if game.rounds.exists?(status: "revealed") || game.terminal?
         ranking = Rankings::Build.call(game, public_only: true)
         data[:ranking] = ranking.map { |r| r.slice(:rank, :nickname, :points, :correct).merge(avatar: r[:participant].avatar_emoji) }
+        ranking.each_with_index { |r, index| data[:ranking][index][:me] = true if r[:participant].id == participant.id } if participant
         if participant && game.status == "finished"
           own = ranking.find { |r| r[:participant].id == participant.id }
           revealed = game.rounds.where(status: "revealed").joins(:session_question).order("session_questions.position")

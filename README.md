@@ -53,7 +53,7 @@ Inicie a partida, abra a questão, feche as respostas, revele o resultado e avan
 
 O cookie assinado e HttpOnly recupera a participação ao atualizar/reabrir o navegador por até dois dias, enquanto preservado. Apelido e código não recuperam identidade. Ao informar outro código na página inicial, o navegador entra na nova sala e substitui a credencial anterior apenas se a entrada for aceita. A recuperação automática ocorre somente para o mesmo código de uma partida ainda ativa. Um código já encerrado pede uma nova partida. “Sair desta participação” descarta a credencial atual. Participantes removidos mantêm o histórico. A sessão do professor expira após 12 horas.
 
-O aluno consulta o estado a cada 2 segundos durante uma questão e a cada 4 segundos na espera; o controle consulta a cada 2 segundos. As consultas não se sobrepõem, têm limite de espera e param ao encerrar/desconectar a tela. O relógio visual usa o horário do servidor. Gabarito, acerto individual e pontuação só são enviados após revelação. O placar público inclui apenas rodadas reveladas.
+O aluno consulta o estado a cada 2 segundos durante uma questão e a cada 4 segundos na espera; o controle e a projeção consultam a cada 2 segundos. As consultas não se sobrepõem, têm limite de espera e param ao encerrar/desconectar a tela. O relógio visual usa o horário do servidor. Gabarito, acerto individual e pontuação só são enviados após revelação. O placar público inclui apenas rodadas reveladas.
 
 ## Assistente de IA online (opcional)
 

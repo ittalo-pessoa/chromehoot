@@ -4,17 +4,30 @@
   <div class="projection-pin">
     <span>Código da sala</span>
     <strong><%= @game.join_code %></strong>
+    <% unless %w[localhost 127.0.0.1 ::1 [::1]].include?(request.host) %><span class="projection-url">Entre em <%= request.host_with_port %></span><% end %>
   </div>
 <% end %>
-<% if projection %><div class="actions"><%= link_to 'Ir para o controle da partida →', teacher_game_session_path(@game), class: 'button' %><p>Para iniciar e abrir questões, use o controle da partida.</p></div><% else %><div class="actions"><%= link_to 'Abrir projeção ↗', projector_teacher_game_session_path(@game), target: '_blank', rel: 'noopener', class: 'button secondary' %><%= link_to 'Ver relatório ↗', report_teacher_game_session_path(@game), class: 'button secondary' %></div><% end %>
+<% unless projection %><div class="actions"><%= link_to 'Abrir projeção ↗', projector_teacher_game_session_path(@game), target: '_blank', rel: 'noopener', class: 'button secondary' %><%= link_to 'Ver relatório ↗', report_teacher_game_session_path(@game), class: 'button secondary' %></div><% end %>
 <div data-controller="game" data-action="submit->game#submitControl" data-game-url-value="<%= state_teacher_game_session_path(@game) %>" data-game-role-value="<%= projection ? 'projector' : 'teacher' %>">
   <%= render 'application/music', game: @game %>
   <div data-game-target="status" class="notice" role="status">Conectando à sala…</div>
-  <div class="<%= 'game-shell' unless projection %>"><div class="game-stage"><section data-game-target="content" class="card" aria-live="polite"></section></div>
-  <% unless projection %><aside class="game-sidebar"><section class="card"><h2>Conduzir a turma</h2><p>As ações ficam disponíveis conforme a partida avança.</p><div class="actions"><% { start: 'Iniciar partida', open_question: 'Abrir questão', close_question: 'Fechar respostas', reveal: 'Revelar resultado', advance: 'Próxima questão', finish: 'Finalizar partida', cancel: 'Cancelar partida' }.each do |command, label| %><%= form_with url: command_teacher_game_session_path(@game), data: { game_command: command, turbo: false } do |f| %><%= f.hidden_field :command, value: command %><%= f.hidden_field :round_id, value: @game.current_round&.id, data: { game_round: true } %><%= f.submit label, class: 'secondary', data: { game_confirm: (%i[finish cancel].include?(command) ? 'Encerrar a partida?' : nil) } %><% end %><% end %></div></section>
-  <section class="card">
-    <h2>Gerenciar participantes</h2>
+  <div class="<%= 'game-shell' unless projection %>"><div class="game-stage"><section data-game-target="content" class="card"></section></div>
+  <% unless projection %><aside class="game-sidebar"><section class="card"><h2>Conduzir a turma</h2>
     <p data-game-target="controlMessage" role="status" hidden></p>
+    <% control = lambda do |command, label, css, confirm: nil, last: nil| %>
+      <%= form_with url: command_teacher_game_session_path(@game), html: { hidden: true }, data: { game_command: command, game_last: last, turbo: false } do |f| %><%= f.hidden_field :command, value: command, id: nil %><%= f.hidden_field :round_id, value: @game.current_round&.id, id: nil, data: { game_round: true } %><%= f.submit label, class: css, data: { game_confirm: confirm } %><% end %>
+    <% end %>
+    <% finish_text = 'Finalizar a partida agora? A questão aberta será encerrada e todos verão os resultados finais.' %>
+    <div class="actions primary-actions">
+      <% { start: 'Iniciar partida', open_question: 'Abrir questão', close_question: 'Fechar respostas', reveal: 'Revelar resultado', advance: 'Próxima questão' }.each { |command, label| control.call(command, label, 'control-main') } %>
+      <% control.call(:finish, 'Mostrar resultado final', 'control-main', last: true) %>
+    </div>
+    <details class="more-actions" data-game-end><summary>Encerrar antes do fim</summary><div class="actions">
+      <% control.call(:finish, 'Finalizar e mostrar resultados', 'secondary', confirm: finish_text) %>
+      <% control.call(:cancel, 'Cancelar partida', 'danger-button', confirm: 'Cancelar a partida? Ela será encerrada sem liberar novos resultados.') %>
+    </div></details></section>
+  <section class="card">
+    <h2>Participantes</h2>
     <div data-game-target="roster"></div>
     <template data-game-target="participantTemplate">
       <div class="participant">
@@ -26,3 +39,4 @@
   </section></aside><% end %>
   </div>
 </div>
+<% if projection %><div class="actions"><%= link_to 'Ir para o controle da partida →', teacher_game_session_path(@game), class: 'button' %><p>Para iniciar e abrir questões, use o controle da partida.</p></div><% end %>

@@ -20,27 +20,38 @@ export default class extends Controller {
 
   async poll() {
     if (this.stopped) return
-    this.abort = new AbortController()
-    this.fetchTimeout = setTimeout(() => this.abort.abort(), 10000)
+    const abort = this.abort = new AbortController()
+    const fetchTimeout = this.fetchTimeout = setTimeout(() => abort.abort(), 10000)
     let delay = 4000
     try {
-      const response = await fetch(this.urlValue, { headers: { Accept: "application/json" }, cache: "no-store", signal: this.abort.signal })
+      const response = await fetch(this.urlValue, { headers: { Accept: "application/json" }, cache: "no-store", signal: abort.signal })
       const state = await response.json()
-      clearTimeout(this.fetchTimeout)
+      clearTimeout(fetchTimeout)
+      if (this.abort !== abort) return
       if (!response.ok) throw new Error(state.error || "Não foi possível carregar a sala.")
       if (this.stopped) return
       this.render(state)
-      delay = state.round?.status === "open" || this.roleValue === "teacher" ? 2000 : 4000
+      delay = state.round?.status === "open" || this.roleValue !== "student" ? 2000 : 4000
       if (state.status === "removed") {
         clearInterval(this.ticker)
         return
       }
     } catch (error) {
-      clearTimeout(this.fetchTimeout)
-      if (this.stopped) return
+      clearTimeout(fetchTimeout)
+      if (this.stopped || this.abort !== abort) return
+      this.statusTarget.classList.add("connection-error")
       this.statusTarget.textContent = `${error.message} Tentando reconectar…`
     }
     if (!this.stopped) this.timeout = setTimeout(() => this.poll(), delay)
+  }
+
+  // Replaces the current poll so the screen reflects an action immediately.
+  async refresh() {
+    clearTimeout(this.timeout)
+    const previous = this.abort
+    this.abort = null
+    previous?.abort()
+    await this.poll()
   }
 
   node(tag, text, className) {
@@ -53,15 +64,28 @@ export default class extends Controller {
   render(state) {
     this.dispatch("state", { detail: state })
     const labels = { waiting: this.roleValue === "teacher" ? "Sala aberta · convide a turma e inicie quando todos estiverem prontos" : "Sala de espera · aguarde o professor", running: "Partida em andamento", finished: "Partida finalizada", cancelled: "Partida cancelada", removed: "Sua participação foi encerrada pelo professor" }
-    this.statusTarget.textContent = labels[state.status]
     if (this.hasRosterTarget) this.renderRoster(state.roster)
     const round = state.round
+    let status = labels[state.status]
+    if (state.status === "running" && round) {
+      const number = `Questão ${round.number} de ${round.total}`
+      status = { pending: `${number} · prepare-se`, open: state.answered ? `${number} · resposta recebida` : `${number} · respostas abertas`, closed: `${number} · respostas encerradas`, revealed: `${number} · resultado revelado` }[round.status]
+    }
+    this.statusTarget.classList.toggle("connection-error", false)
+    // Unchanged text is not rewritten, so screen readers do not repeat it on every poll.
+    if (this.statusTarget.textContent !== status) this.statusTarget.textContent = status
     const phase = `${state.status}:${round?.id}:${round?.status}:${Boolean(state.answered)}`
     const phaseChanged = this.phase !== phase
     this.phase = phase
     this.element.querySelectorAll("[data-game-round]").forEach(input => { input.value = round?.id || "" })
-    const permitted = { start: state.status === "waiting", open_question: round?.status === "pending", close_question: round?.status === "open", reveal: round?.status === "closed", advance: round?.status === "revealed", finish: true, cancel: true }
-    this.element.querySelectorAll("[data-game-command]").forEach(form => { form.querySelector("input[type=submit]").disabled = ["finished", "cancelled"].includes(state.status) || !permitted[form.dataset.gameCommand] })
+    const permitted = { start: state.status === "waiting", open_question: round?.status === "pending", close_question: round?.status === "open", reveal: round?.status === "closed", advance: round?.status === "revealed" && round.number < round.total, finish: true, cancel: true }
+    this.element.querySelectorAll("[data-game-command]").forEach(form => {
+      const terminal = ["finished", "cancelled"].includes(state.status)
+      const allowed = form.dataset.gameLast ? round?.status === "revealed" && round.number >= round.total : permitted[form.dataset.gameCommand]
+      form.hidden = terminal || !allowed
+      form.querySelector("input[type=submit]").disabled = form.hidden
+    })
+    this.element.querySelectorAll("[data-game-end]").forEach(menu => { menu.hidden = ["finished", "cancelled"].includes(state.status) })
     // Preserve keyboard focus and answer buttons while only the clock changes.
     const signature = JSON.stringify({ ...state, server_time: null })
     this.remaining = round?.closes_at ? Math.max(0, Date.parse(round.closes_at) - Date.parse(state.server_time)) : 0
@@ -125,7 +149,11 @@ export default class extends Controller {
           if (selectable) {
             option.type = "button"
             option.disabled = this.sending
-            option.addEventListener("click", () => this.answer(round.id, choice.id))
+            option.addEventListener("click", () => this.answer(round.id, choice.id, option))
+          }
+          if (choice.id === state.selected_choice_id) {
+            option.classList.add("selected-option")
+            text.append(this.node("span", "Sua resposta", "choice-own"))
           }
           if (round.status === "revealed") {
             const count = state.distribution[choice.id] || 0
@@ -142,18 +170,20 @@ export default class extends Controller {
         })
         content.append(options)
         if (state.answered && round.status !== "revealed") content.append(this.node("p", "✓ Resposta recebida! Aguarde a revelação.", "answer-feedback"))
-        if (round.status === "closed") content.append(this.node("p", "Respostas encerradas. Aguarde a revelação.", "answer-feedback"))
+        if (round.status === "closed" && !state.answered) content.append(this.node("p", "Respostas encerradas. Aguarde a revelação.", "answer-feedback"))
         if (round.status === "revealed" && state.result) content.append(this.node("p", state.result.correct ? `★ Você acertou! +${state.result.points} pontos` : "Desta vez não foi. Vamos para a próxima!", `answer-feedback ${state.result.correct ? "success" : "encouragement"}`))
-        if (state.answer_count !== undefined && this.roleValue === "teacher") content.append(this.node("p", `${state.answer_count} respostas recebidas`))
+        if (state.active_answer_count !== undefined && this.roleValue !== "student" && round.status !== "revealed") content.append(this.node("p", `${state.active_answer_count} de ${state.participants.length} responderam`, "answer-count"))
       }
       if (state.ranking) {
         content.append(this.node("h2", state.status === "finished" ? "Pódio e placar final" : "Placar · resultados revelados", "ranking-heading"))
         const list = this.node("div", undefined, "ranking-list")
-        state.ranking.forEach(row => {
-          const item = this.node("div", undefined, `ranking-row${row.rank <= 3 ? " podium" : ""}`)
+        const limit = this.roleValue === "student" ? 5 : this.roleValue === "projector" ? 10 : Infinity
+        state.ranking.filter((row, index) => index < limit || row.me).forEach(row => {
+          const item = this.node("div", undefined, `ranking-row${row.rank <= 3 ? " podium" : ""}${row.me ? " own-row" : ""}`)
           item.append(this.node("span", `${row.rank}º`, "rank-number"))
           const name = this.node("span", undefined, "rank-name")
           this.renderPlayerName(name, row.nickname, row.avatar)
+          if (row.me) name.append(this.node("strong", "(você)"))
           item.append(name)
           item.append(this.node("span", `${row.correct} acertos`, "rank-detail"))
           item.append(this.node("span", `${row.points} pts`, "rank-score"))
@@ -208,7 +238,7 @@ export default class extends Controller {
     const removing = form.hasAttribute("data-game-remove")
     if (!removing && !form.hasAttribute("data-game-command")) return
     event.preventDefault()
-    if (this.controlPending) return
+    if (this.controlPending || performance.now() < (this.controlLockedUntil || 0)) return
     const confirmation = removing ? "Remover este participante?" : event.submitter?.dataset.gameConfirm
     if (confirmation && !window.confirm(confirmation)) return
 
@@ -225,6 +255,10 @@ export default class extends Controller {
         throw new Error(result.error || "Não foi possível concluir a ação.")
       }
       if (response.redirected) throw new Error("Entre novamente como professor para continuar.")
+      await this.refresh()
+      // The main button changes meaning: ignore the second half of a double click.
+      this.controlLockedUntil = performance.now() + 600
+      if (!removing) this.element.querySelector(".primary-actions form:not([hidden]) input[type=submit]")?.focus()
       if (removing) this.showControlMessage("Participante removido.")
     } catch (error) {
       this.showControlMessage(error.message)
@@ -268,9 +302,11 @@ export default class extends Controller {
     content.append(history)
   }
 
-  async answer(roundId, choiceId) {
+  async answer(roundId, choiceId, option) {
     if (this.sending) return
     this.sending = true
+    option?.classList.add("selected-option")
+    let accepted = false
     this.contentTarget.querySelectorAll("button").forEach(button => { button.disabled = true })
     try {
       const response = await fetch(this.answerUrlValue, {
@@ -279,6 +315,7 @@ export default class extends Controller {
       })
       const result = await response.json()
       if (!response.ok) throw new Error(result.error)
+      accepted = true
       this.statusTarget.textContent = "✓ Resposta recebida! Aguarde a revelação."
     } catch (error) {
       this.statusTarget.textContent = `${error.message || "Falha de rede."} O estado será atualizado automaticamente.`
@@ -286,5 +323,6 @@ export default class extends Controller {
       this.sending = false
       this.signature = null
     }
+    if (accepted && !this.stopped) await this.refresh()
   }
 }

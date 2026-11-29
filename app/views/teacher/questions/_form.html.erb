@@ -1,1 +1,44 @@
-<section class="card"><%= render 'shared_errors', record: @question %><%= form_with model: [:teacher, @quiz, @question] do |f| %><%= f.label :statement, 'Enunciado' %><%= f.text_area :statement, required: true, maxlength: 3000 %><%= f.label :time_limit_seconds, 'Tempo em segundos (10 a 180)' %><%= f.number_field :time_limit_seconds, min: 10, max: 180, required: true %><%= f.label :image, 'Imagem opcional (PNG, JPEG ou WebP, até 5 MB)' %><%= f.file_field :image, accept: 'image/png,image/jpeg,image/webp' %><p>Preencha de duas a cinco alternativas. Marque exatamente uma correta. Deixe em branco as alternativas que deseja remover.</p><%= f.fields_for :choices do |c| %><fieldset><legend>Alternativa <%= ('A'.ord + c.index).chr %></legend><%= c.label :text, 'Texto' %><%= c.text_field :text, maxlength: 1000 %><label class="check"><%= c.check_box :correct %> Resposta correta</label></fieldset><% end %><%= f.submit 'Salvar questão' %><% end %></section>
+<section class="card question-form">
+  <%= render 'shared_errors', record: @question %>
+  <%= form_with model: [:teacher, @quiz, @question] do |f| %>
+    <%= f.label :statement, 'Enunciado' %>
+    <%= f.text_area :statement, required: true, maxlength: 3000 %>
+
+    <fieldset class="choice-editor">
+      <legend>Alternativas</legend>
+      <p id="choices-hint" class="form-hint">Preencha de duas a cinco e marque a correta no círculo. Deixe em branco as que não quiser usar.</p>
+      <%= f.fields_for :choices do |c| %>
+        <% letter = ('A'.ord + c.index).chr %>
+        <div class="choice-row">
+          <span class="choice-letter" aria-hidden="true"><%= letter %></span>
+          <%= c.text_field :text, maxlength: 1000, placeholder: "Alternativa #{letter}", aria: { label: "Texto da alternativa #{letter}" } %>
+          <label class="choice-correct">
+            <%= radio_button_tag 'question[correct_choice]', c.index, c.object.correct?, id: "correct_choice_#{c.index}", required: true, aria: { label: "Alternativa #{letter} é a correta", describedby: 'choices-hint' } %>
+            <span aria-hidden="true">Correta</span>
+          </label>
+        </div>
+      <% end %>
+    </fieldset>
+
+    <div class="form-columns">
+      <div>
+        <%= f.label :time_limit_seconds, 'Tempo em segundos (10 a 180)' %>
+        <%= f.number_field :time_limit_seconds, min: 10, max: 180, required: true %>
+      </div>
+      <div>
+        <%= f.label :image, 'Imagem opcional (PNG, JPEG ou WebP, até 5 MB)' %>
+        <% if @question.image.attached? && @question.image.blob.persisted? %>
+          <%= image_tag @question.image, class: 'image-preview', alt: 'Imagem atual da questão' %>
+          <p class="form-hint">Envie outro arquivo para substituir a imagem atual.</p>
+        <% end %>
+        <%= f.file_field :image, accept: 'image/png,image/jpeg,image/webp' %>
+      </div>
+    </div>
+
+    <div class="actions form-actions">
+      <%= f.submit 'Salvar questão' %>
+      <% if @question.new_record? %><%= f.submit 'Salvar e adicionar outra', name: 'add_another', class: 'secondary' %><% end %>
+      <%= link_to 'Cancelar', teacher_quiz_path(@quiz) %>
+    </div>
+  <% end %>
+</section>
